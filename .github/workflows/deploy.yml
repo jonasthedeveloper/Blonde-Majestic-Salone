@@ -382,9 +382,15 @@ jobs:
               echo "::warning title=Web app missing::PythonAnywhere refused to create a web app for ${PA_DOMAIN} - open the Web tab, add a manual-config app and re-run this deploy."
             fi
           else
+            # Point the app at this code and report its state (no secrets) so a stopped app is
+            # diagnosable from the run summary instead of the PythonAnywhere console.
+            cfg=$(curl -sS -o /tmp/cfg.json -w '%{http_code}' "${AUTH[@]}" -X PATCH -d "source_directory=${REMOTE}" "${BASE}/webapps/${PA_DOMAIN}/" || true)
+            echo "patch source_directory -> HTTP ${cfg} $(head -c 200 /tmp/cfg.json)"
+            state=$(curl -sS "${AUTH[@]}" "${BASE}/webapps/${PA_DOMAIN}/" | python3 -c "import sys,json;d=json.load(sys.stdin);print({k:d.get(k) for k in ('status','python_version','source_directory','force_https')})" 2>/dev/null || echo unreadable)
+            echo "::notice title=Web app state::${state}"
             en=$(curl -sS -o /tmp/enable.json -w '%{http_code}' "${AUTH[@]}" -X POST "${BASE}/webapps/${PA_DOMAIN}/enable/" || true)
             echo "enable -> HTTP ${en} $(head -c 200 /tmp/enable.json)"
-            echo "::notice title=Web app enabled::POST enable/ returned HTTP ${en}"
+            echo "::notice title=Web app enabled::source_directory PATCH ${cfg}, POST enable/ ${en}"
             sleep 2
           fi
 
