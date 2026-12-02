@@ -357,12 +357,7 @@ jobs:
           #     project so a deploy can bring the site back without touching the Web tab.
           apps=$(curl -sS "${AUTH[@]}" "${BASE}/webapps/" || true)
           echo "webapps list: $(printf '%s' "${apps}" | head -c 400)"
-          has_app=$(printf '%s' "${apps}" | python3 -c "import sys,json
-try:
-    d=json.load(sys.stdin)
-except Exception:
-    d=[]
-print('yes' if any((x or {}).get('domain_name')==sys.argv[1] for x in d) else 'no')" "${PA_DOMAIN}" 2>/dev/null || echo "no")
+          has_app=$(printf '%s' "${apps}" | python3 -c "import sys,json;d=json.load(sys.stdin);print('yes' if any(isinstance(x,dict) and x.get('domain_name')==sys.argv[1] for x in d) else 'no')" "${PA_DOMAIN}" 2>/dev/null || echo "no")
           echo "::notice title=Web app lookup::GET /webapps/ listed ${PA_DOMAIN}: ${has_app}"
           if [ "${has_app}" != "yes" ]; then
             created=""
