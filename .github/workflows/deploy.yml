@@ -351,47 +351,46 @@ jobs:
             exit 1
           fi
 
-          # 4b. A free PythonAnywhere account loses its web app after long inactivity, and the
-          #     domain then serves the "Coming Soon" placeholder. Recreate the web app and point
-          #     its WSGI file at this project so the deploy can still go live.
-          wa=$(curl -sS -o /tmp/wa.json -w '%{http_code}' "${AUTH[@]}" "${BASE}/webapps/${PA_DOMAIN}/" || true)
-          if [ "${wa}" != "200" ]; then
-            echo "no web app for ${PA_DOMAIN} (HTTP ${wa}) - creating one"
+          # 4b. A free PythonAnywhere web app stops after a month of inactivity - the domain then
+          #     shows the "Coming Soon" placeholder - and can be removed entirely. Work out what
+          #     the account really has, then create the app and point its WSGI file at this
+          #     project so a deploy can bring the site back without touching the Web tab.
+          apps=$(curl -sS "${AUTH[@]}" "${BASE}/webapps/" || true)
+          echo "webapps list: $(printf '%s' "${apps}" | head -c 400)"
+          has_app=$(printf '%s' "${apps}" | python3 -c "import sys,json
+try:
+    d=json.load(sys.stdin)
+except Exception:
+    d=[]
+print('yes' if any((x or {}).get('domain_name')==sys.argv[1] for x in d) else 'no')" "${PA_DOMAIN}" 2>/dev/null || echo "no")
+          echo "::notice title=Web app lookup::GET /webapps/ listed ${PA_DOMAIN}: ${has_app}"
+          if [ "${has_app}" != "yes" ]; then
             created=""
             for pv in python313 python312 python311 python310 python39; do
-              c=$(curl -sS -o /tmp/wa-new.json -w '%{http_code}' "${AUTH[@]}" -X POST -H 'Content-Type: application/json' \
-                    -d "{\"domain\":\"${PA_DOMAIN}\",\"python_version\":\"${pv}\"}" "${BASE}/webapps/" || true)
-              echo "create web app with ${pv} -> HTTP ${c} $(head -c 200 /tmp/wa-new.json)"
+              c=$(curl -sS -o /tmp/wa-new.json -w '%{http_code}' "${AUTH[@]}" -X POST \
+                    -d "domain_name=${PA_DOMAIN}" -d "python_version=${pv}" "${BASE}/webapps/" || true)
+              echo "create web app (${pv}) -> HTTP ${c} $(head -c 200 /tmp/wa-new.json)"
               if [ "${c}" = "201" ] || [ "${c}" = "200" ]; then created="${pv}"; break; fi
               sleep 2
             done
-            if [ -z "${created}" ]; then
-              echo "::error title=Web app missing::PythonAnywhere has no web app for ${PA_DOMAIN} and refused to create one - open the Web tab and add one manually, then re-run this deploy."
-              exit 1
+            if [ -n "${created}" ]; then
+              {
+                echo "import sys"
+                echo "sys.path.insert(0, \"${REMOTE}\")"
+                echo "from wsgi_app import application"
+              } > /tmp/wsgi_source.py
+              ws=$(curl -sS -o /tmp/wsgi-out.json -w '%{http_code}' "${AUTH[@]}" -X PUT \
+                     -F "source=@/tmp/wsgi_source.py" "${BASE}/webapps/${PA_DOMAIN}/wsgi_file/" || true)
+              echo "wsgi file -> HTTP ${ws} $(head -c 200 /tmp/wsgi-out.json)"
+              echo "::notice title=Web app created::${PA_DOMAIN} (${created}); WSGI file -> HTTP ${ws}, importing wsgi_app from ${REMOTE}"
+            else
+              echo "::warning title=Web app missing::PythonAnywhere refused to create a web app for ${PA_DOMAIN} - open the Web tab, add a manual-config app and re-run this deploy."
             fi
-            {
-              echo "import sys"
-              echo "sys.path.insert(0, \"${REMOTE}\")"
-              echo "from wsgi_app import application"
-            } > /tmp/wsgi_source.py
-            ws=$(curl -sS -o /tmp/wsgi-out.json -w '%{http_code}' "${AUTH[@]}" -X PUT \
-                   -F "source=@/tmp/wsgi_source.py" "${BASE}/webapps/${PA_DOMAIN}/wsgi_file/" || true)
-            echo "wsgi file -> HTTP ${ws} $(head -c 200 /tmp/wsgi-out.json)"
-            echo "::notice title=Web app restored::created the ${PA_DOMAIN} web app (${created}) and pointed its WSGI file at ${REMOTE} - free accounts keep it alive for 3 months of activity"
           else
-            echo "web app present for ${PA_DOMAIN}"
-          fi
-
-          # 4c. Free PythonAnywhere web apps stop after a month of inactivity and the domain then
-          #     shows the "Coming Soon" placeholder while the API still reports the web app.
-          #     Re-enable it so the reload below actually serves this code.
-          wa_status=$(python3 -c "import json;print(json.load(open('/tmp/wa.json')).get('status') or '')" 2>/dev/null || true)
-          echo "web app status: ${wa_status:-unknown}"
-          if [ "${wa}" = "200" ] && [ "${wa_status}" != "running" ]; then
             en=$(curl -sS -o /tmp/enable.json -w '%{http_code}' "${AUTH[@]}" -X POST "${BASE}/webapps/${PA_DOMAIN}/enable/" || true)
-            echo "enable ${PA_DOMAIN} -> HTTP ${en} $(head -c 200 /tmp/enable.json)"
-            echo "::notice title=Web app re-enabled::${PA_DOMAIN} was '${wa_status:-unknown}' (free web apps stop when unused) - enable returned HTTP ${en}"
-            sleep 3
+            echo "enable -> HTTP ${en} $(head -c 200 /tmp/enable.json)"
+            echo "::notice title=Web app enabled::POST enable/ returned HTTP ${en}"
+            sleep 2
           fi
 
           reload=$(curl -sS -o /dev/null -w '%{http_code}' "${AUTH[@]}" -X POST "${BASE}/webapps/${PA_DOMAIN}/reload/" || true)
