@@ -129,7 +129,7 @@ DEFAULT_SETTINGS = {
               for d in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]],
     "amenities": ["Free Wi-Fi", "Wheelchair Accessibility", "Beverages", "Free Parking"],
     "payment_methods": ["Credit Cards", "Debit Cards", "NFC Mobile Payments", "Apple Pay", "Google Pay"],
-    "hero_image": "", "gallery": [],
+    "hero_image": "", "logo_image": "", "gallery": [],
     "map_lat": 25.2654, "map_lng": 55.3238, "google_maps_key": "",
     "baseline_rating": 4.9, "baseline_count": 375,
     "default_duration": 60, "slot_step": 30, "min_notice_minutes": 0, "booking_horizon_days": 60,

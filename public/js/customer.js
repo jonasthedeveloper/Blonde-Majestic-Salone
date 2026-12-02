@@ -65,12 +65,12 @@ function bindWorkSlider(root, items) {
 
 /* ---------- home ---------- */
 route('/', async () => {
-  const hero = S('hero_image'), r = App.rating, owner = S('owner_name'), gal = App.gallery || [];
+  const logo = S('logo_image'), r = App.rating, owner = S('owner_name'), gal = App.gallery || [];
   const svcCount = App.cats.reduce((a, c) => a + c.service_count, 0);
   put(view(), html`<section class="hero"><div class="container"><div><h1>${S('business_name')}</h1><p class="lead">${S("tagline")} An exclusive ladies beauty salon in ${S("area")}.</p>
     <div class="cta"><a class="btn gold" href="#/book">Book an Appointment</a><a class="btn ghost" href="#/services">Explore Services</a><a class="btn ghost" href="#/contact">Contact Us</a></div>
     <div class="facts"><span><b>${r.average ? r.average.toFixed(1) : '–'} / 5</b> · ${r.total}${r.baseline_count ? '+' : ''} reviews</span><span><b>${S('area')}</b></span><span>${hoursOneLine()}</span></div></div>
-    <div class="visual">${hero ? html`<div class="logo-circle"><img src="${img(hero)}" alt="${S('business_name')} logo" fetchpriority="high" decoding="async"></div>` : html`<div class="crest" aria-hidden="true"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="mono">BM<small>${S('area')}</small></div></div>`}</div></div></section>
+    <div class="visual"><div class="logo-circle"><img src="${logo ? img(logo) : '/img/logo-round.png'}" alt="${S('business_name')} logo" fetchpriority="high" decoding="async"></div></div></div></section>
     <section class="block" style="padding-top:0"><div class="container"><div class="section-head"><h2>What we do</h2><a class="btn ghost sm" href="#/services">All ${svcCount} services</a></div>
     <div class="grid">${App.cats.map((c, i) => html`<a class="card" href="#/services?category=${c.id}"><div class="cover" style="aspect-ratio:16/9">${pic(c.image || '', c.name, i)}</div><div class="body"><h3>${c.name}</h3><p class="muted small" style="margin:0">${c.service_count} service${c.service_count === 1 ? '' : 's'}</p></div></a>`)}</div></div></section>
     <section class="block" style="padding-top:0"><div class="container"><div class="band" style="display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:center"><div><h2>An exclusive ladies’ salon in Al Rigga</h2><p class="muted">${S('description')}</p><a class="btn gold" href="#/about">About us</a></div>

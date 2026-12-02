@@ -791,7 +791,7 @@ def s_num(lo, hi, integer=True):
 SETTING_RULES = {
     "business_name": s_str(100, True), "tagline": s_str(160), "description": s_str(1200), "business_type": s_str(120), "owner_name": s_str(80), "owner_title": s_str(80),
     "owner_bio": s_str(1200), "owner_image": s_img, "address": s_str(250, True), "area": s_str(120), "phone": s_str(30, True), "email": s_str(120), "website": s_str(160),
-    "facebook_url": s_str(250), "hours": s_hours, "amenities": s_list, "payment_methods": s_list, "payment_methods_record": s_list, "hero_image": s_img,
+    "facebook_url": s_str(250), "hours": s_hours, "amenities": s_list, "payment_methods": s_list, "payment_methods_record": s_list, "hero_image": s_img, "logo_image": s_img,
     "gallery": lambda v: [s_img(x) for x in (v if isinstance(v, list) else [])][:30], "map_lat": s_num(-90, 90, False), "map_lng": s_num(-180, 180, False),
     "google_maps_key": s_str(120), "baseline_rating": s_num(0, 5, False), "baseline_count": s_num(0, 1000000), "default_duration": s_num(5, 720),
     "slot_step": s_num(5, 120), "min_notice_minutes": s_num(0, 10080), "booking_horizon_days": s_num(1, 730), "customer_change_cutoff_hours": s_num(0, 720, False),
