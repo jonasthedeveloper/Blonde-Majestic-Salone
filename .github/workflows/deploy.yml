@@ -351,6 +351,37 @@ jobs:
             exit 1
           fi
 
+          # 4b. A free PythonAnywhere account loses its web app after long inactivity, and the
+          #     domain then serves the "Coming Soon" placeholder. Recreate the web app and point
+          #     its WSGI file at this project so the deploy can still go live.
+          wa=$(curl -sS -o /tmp/wa.json -w '%{http_code}' "${AUTH[@]}" "${BASE}/webapps/${PA_DOMAIN}/" || true)
+          if [ "${wa}" != "200" ]; then
+            echo "no web app for ${PA_DOMAIN} (HTTP ${wa}) - creating one"
+            created=""
+            for pv in python313 python312 python311 python310 python39; do
+              c=$(curl -sS -o /tmp/wa-new.json -w '%{http_code}' "${AUTH[@]}" -X POST -H 'Content-Type: application/json' \
+                    -d "{\"domain\":\"${PA_DOMAIN}\",\"python_version\":\"${pv}\"}" "${BASE}/webapps/" || true)
+              echo "create web app with ${pv} -> HTTP ${c} $(head -c 200 /tmp/wa-new.json)"
+              if [ "${c}" = "201" ] || [ "${c}" = "200" ]; then created="${pv}"; break; fi
+              sleep 2
+            done
+            if [ -z "${created}" ]; then
+              echo "::error title=Web app missing::PythonAnywhere has no web app for ${PA_DOMAIN} and refused to create one - open the Web tab and add one manually, then re-run this deploy."
+              exit 1
+            fi
+            {
+              echo "import sys"
+              echo "sys.path.insert(0, \"${REMOTE}\")"
+              echo "from wsgi_app import application"
+            } > /tmp/wsgi_source.py
+            ws=$(curl -sS -o /tmp/wsgi-out.json -w '%{http_code}' "${AUTH[@]}" -X PUT \
+                   -F "source=@/tmp/wsgi_source.py" "${BASE}/webapps/${PA_DOMAIN}/wsgi_file/" || true)
+            echo "wsgi file -> HTTP ${ws} $(head -c 200 /tmp/wsgi-out.json)"
+            echo "::notice title=Web app restored::created the ${PA_DOMAIN} web app (${created}) and pointed its WSGI file at ${REMOTE} - free accounts keep it alive for 3 months of activity"
+          else
+            echo "web app present for ${PA_DOMAIN}"
+          fi
+
           reload=$(curl -sS -o /dev/null -w '%{http_code}' "${AUTH[@]}" -X POST "${BASE}/webapps/${PA_DOMAIN}/reload/" || true)
           echo "reload ${PA_DOMAIN} -> HTTP ${reload}"
           echo "reload requested, waiting for the site..."
