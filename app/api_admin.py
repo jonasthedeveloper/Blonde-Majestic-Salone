@@ -1,7 +1,7 @@
 """Admin / staff endpoints. Every route here declares auth='admin' or 'staff'; the server enforces it before the handler runs."""
 import json, re, sqlite3, datetime as dt
 from . import db, security, booking, notify, uploads, revenue
-from .api_public import rating_summary, conversation_for
+from .api_public import rating_summary, conversation_for, GALLERY_CATS
 from .web import route, ApiError, text, number, flag, EMAIL_RX, DATE_RX, TIME_RX, valid_phone
 
 IMG_RX = re.compile(r"^[0-9a-f]{24}\.(jpg|png|gif|webp)$")
@@ -198,6 +198,54 @@ def staff_login(req):
 @route("DELETE", "/api/admin/staff/<int:id>/login", "admin")
 def staff_login_delete(req):
     staff_delete(req.params["id"])
+    return {"ok": True}
+
+
+# ---------- work gallery ----------
+def gallery_payload(d):
+    filename = text(d, "filename", 60, True, "Photo")
+    if not IMG_RX.match(filename):
+        raise ApiError(400, "Invalid image reference.")
+    cat = text(d, "category", 40) or GALLERY_CATS[3]
+    if cat not in GALLERY_CATS:
+        raise ApiError(400, "Please choose a category.")
+    return {"filename": filename, "title": text(d, "title", 120), "caption": text(d, "caption", 300),
+            "category": cat, "sort": int(number(d, "sort", minv=0) or 0), "visible": flag(d, "visible", 1)}
+
+
+@route("GET", "/api/admin/gallery", "admin")
+def gallery_admin_list(req):
+    return db.all("SELECT * FROM gallery ORDER BY sort,id")
+
+
+@route("POST", "/api/admin/gallery", "admin")
+def gallery_create(req):
+    v = gallery_payload(req.json())
+    rid = db.run("INSERT INTO gallery(filename,title,caption,category,sort,visible,created) VALUES(?,?,?,?,?,?,?)",
+                 (v["filename"], v["title"], v["caption"], v["category"], v["sort"], v["visible"], db.now_str()))
+    return db.one("SELECT * FROM gallery WHERE id=?", (rid,))
+
+
+@route("PUT", "/api/admin/gallery/<int:id>", "admin")
+def gallery_update(req):
+    old = db.one("SELECT * FROM gallery WHERE id=?", (req.params["id"],))
+    if not old:
+        raise ApiError(404, "Photo not found.")
+    v = gallery_payload(req.json())
+    db.run("UPDATE gallery SET filename=?,title=?,caption=?,category=?,sort=?,visible=? WHERE id=?",
+           (v["filename"], v["title"], v["caption"], v["category"], v["sort"], v["visible"], old["id"]))
+    if v["filename"] != old["filename"]:
+        uploads.delete_image(old["filename"])
+    return db.one("SELECT * FROM gallery WHERE id=?", (old["id"],))
+
+
+@route("DELETE", "/api/admin/gallery/<int:id>", "admin")
+def gallery_delete(req):
+    r = db.one("SELECT * FROM gallery WHERE id=?", (req.params["id"],))
+    if not r:
+        raise ApiError(404, "Photo not found.")
+    db.run("DELETE FROM gallery WHERE id=?", (r["id"],))
+    uploads.delete_image(r["filename"])
     return {"ok": True}
 
 

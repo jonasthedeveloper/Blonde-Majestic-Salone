@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- customer shell ---------- */
-const NAV = [['/', 'Home'], ['/services', 'Services'], ['/staff', 'Team'], ['/products', 'Shop'], ['/promotions', 'Promotions'], ['/reviews', 'Reviews'], ['/location', 'Location'], ['/contact', 'Contact']];
+const NAV = [['/', 'Home'], ['/services', 'Services'], ['/gallery', 'Our Work'], ['/products', 'Shop'], ['/promotions', 'Promotions'], ['/reviews', 'Reviews'], ['/location', 'Location'], ['/contact', 'Contact']];
 function buildCustomerShell() {
   const u = App.user, st = isStaffUser(), bell = st ? '/admin/notifications' : '/account/notifications';
   put($('#app'), html`<header class="topbar"><div class="container"><a class="brand" href="#/" aria-label="${S('business_name')} home"><b>Blonde Majestic</b><span>Ladies Salon</span></a>
@@ -32,19 +32,50 @@ function markNav(path) {
 const wrap = (inner, cls = '') => html`<div class="container ${cls}" style="padding:28px 0 40px">${inner}</div>`;
 const emptyBox = (t, m, extra = '') => html`<div class="empty"><b>${t}</b>${m}${extra}</div>`;
 
+/* ---------- work gallery slider ---------- */
+const GAL_CATS = ['Hair Styling', 'Hair Color', 'Hair Treatment', 'Other Salon Works'];
+function workSlider(items, limit = 0) {
+  const list = limit ? items.slice(0, limit) : items;
+  return html`<div class="galslider" data-gal>${list.length > 1 ? html`<button class="galnav prev" data-gal-prev aria-label="Previous photos">‹</button><button class="galnav next" data-gal-next aria-label="Next photos">›</button>` : ''}
+    <div class="galtrack" data-gal-track>${list.map((g, i) => html`<figure class="galcard" data-gal-i="${i}" tabindex="0" role="button" aria-label="${g.title || g.category || 'Salon work photo'}">
+      <img src="${img(g.filename)}" alt="${g.title || g.category || 'Salon work'}" loading="lazy" decoding="async">
+      <figcaption>${g.category ? html`<span class="pill">${g.category}</span>` : ''}${g.title ? html`<b>${g.title}</b>` : ''}${g.caption ? html`<small>${g.caption}</small>` : ''}</figcaption></figure>`)}</div>
+    <div class="galdots" data-gal-dots>${list.map((g, i) => html`<button class="${i ? '' : 'on'}" data-gal-dot="${i}" aria-label="Go to photo ${i + 1}"></button>`)}</div></div>`;
+}
+function bindWorkSlider(root, items) {
+  if (!root) return;
+  const tr = $('[data-gal-track]', root), cards = $$('.galcard', tr), dots = $$('[data-gal-dot]', root);
+  if (!tr || !cards.length) return;
+  const step = () => cards.length > 1 ? (cards[1].offsetLeft - cards[0].offsetLeft) : tr.clientWidth;
+  const idx = () => Math.min(Math.round(tr.scrollLeft / step()), cards.length - 1);
+  const sync = () => { const k = idx(); dots.forEach((d, j) => d.classList.toggle('on', j === k)); };
+  tr.addEventListener('scroll', debounce(sync, 60), { passive: true });
+  const go = i => tr.scrollTo({ left: Math.round((i + cards.length) % cards.length * step()), behavior: 'smooth' });
+  const prev = $('[data-gal-prev]', root), next = $('[data-gal-next]', root);
+  if (prev) prev.onclick = () => go(idx() - 1);
+  if (next) next.onclick = () => go(idx() + 1);
+  dots.forEach((d, i) => d.onclick = () => go(i));
+  const files = items.map(g => g.filename);
+  cards.forEach((c, i) => {
+    c.onclick = () => lightbox(files, i);
+    c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lightbox(files, i); } };
+  });
+  sync();
+}
+
 /* ---------- home ---------- */
 route('/', async () => {
-  const hero = S('hero_image'), r = App.rating, owner = S('owner_name');
+  const hero = S('hero_image'), r = App.rating, owner = S('owner_name'), gal = App.gallery || [];
   const svcCount = App.cats.reduce((a, c) => a + c.service_count, 0);
   put(view(), html`<section class="hero"><div class="container"><div><h1>${S('business_name')}</h1><p class="lead">${S("tagline")} An exclusive ladies beauty salon in ${S("area")}.</p>
     <div class="cta"><a class="btn gold" href="#/book">Book an Appointment</a><a class="btn ghost" href="#/services">Explore Services</a><a class="btn ghost" href="#/contact">Contact Us</a></div>
     <div class="facts"><span><b>${r.average ? r.average.toFixed(1) : '–'} / 5</b> · ${r.total}${r.baseline_count ? '+' : ''} reviews</span><span><b>${S('area')}</b></span><span>${hoursOneLine()}</span></div></div>
-    <div class="visual">${hero ? html`<div class="arch"><img src="${img(hero)}" alt="${S('business_name')} salon" fetchpriority="high"></div>` : html`<div class="crest" aria-hidden="true"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="mono">BM<small>${S('area')}</small></div></div>`}</div></div></section>
+    <div class="visual">${hero ? html`<div class="logo-circle"><img src="${img(hero)}" alt="${S('business_name')} logo" fetchpriority="high" decoding="async"></div>` : html`<div class="crest" aria-hidden="true"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="mono">BM<small>${S('area')}</small></div></div>`}</div></div></section>
     <section class="block" style="padding-top:0"><div class="container"><div class="section-head"><h2>What we do</h2><a class="btn ghost sm" href="#/services">All ${svcCount} services</a></div>
     <div class="grid">${App.cats.map((c, i) => html`<a class="card" href="#/services?category=${c.id}"><div class="cover" style="aspect-ratio:16/9">${pic(c.image || '', c.name, i)}</div><div class="body"><h3>${c.name}</h3><p class="muted small" style="margin:0">${c.service_count} service${c.service_count === 1 ? '' : 's'}</p></div></a>`)}</div></div></section>
     <section class="block" style="padding-top:0"><div class="container"><div class="band" style="display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:center"><div><h2>An exclusive ladies’ salon in Al Rigga</h2><p class="muted">${S('description')}</p><a class="btn gold" href="#/about">About us</a></div>
       <div style="display:grid;gap:10px">${(S('amenities') || []).map(a => html`<div style="display:flex;gap:12px;align-items:center">${icon(amenityIcon(a))}<span>${a}</span></div>`)}</div></div></div></section>
-    ${App.staff.length ? html`<section class="block" style="padding-top:0"><div class="container"><div class="section-head"><h2>Meet the team</h2><a class="btn ghost sm" href="#/staff">See everyone</a></div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${App.staff.map((s, i) => html`<a class="card staffcard" href="#/staff"><div class="arch">${pic(s.image, s.name, i)}</div><h3 style="margin:0">${s.name}</h3><p class="small muted" style="margin:4px 0 0">${s.specialty}</p></a>`)}</div></div></section>` : ''}
+    ${gal.length ? html`<section class="block" style="padding-top:0"><div class="container"><div class="section-head"><h2>Our work</h2><a class="btn ghost sm" href="#/gallery">Open the gallery</a></div><p class="muted" style="margin-top:-6px">Hairstyles, colour and treatments created in our chairs — swipe through for inspiration.</p>${workSlider(gal, 8)}</div></section>` : ''}
     ${App.promos.length ? html`<section class="block" style="padding-top:0"><div class="container"><div class="section-head"><h2>Offers</h2><a class="btn ghost sm" href="#/promotions">All promotions</a></div><div class="grid two">${App.promos.slice(0, 2).map(promoCard)}</div></div></section>` : ''}
     <section class="block" style="padding-top:0"><div class="container"><div class="section-head"><h2>What our guests say</h2><a class="btn ghost sm" href="#/reviews">Read & write reviews</a></div>
       ${App.testimonials.length ? html`<div class="grid">${App.testimonials.slice(0, 6).map(t => html`<div class="card review"><div>${stars(t.rating)}</div><p class="quote">“${t.body}”</p><div class="small muted">— ${t.author_name}${t.service_name ? ' · ' + t.service_name : ''}</div></div>`)}</div>`
@@ -53,6 +84,7 @@ route('/', async () => {
     <section class="block" style="padding-top:0"><div class="container"><div class="grid two"><div class="card pad"><h3>Visit us</h3><p>${S('address')}</p>${hoursSummary()}<div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="#/location">View map</a><a class="btn ghost" href="${telHref(S('phone'))}">Call ${S('phone')}</a></div></div>
     <div class="card pad"><h3>We accept</h3><div class="chips" style="flex-wrap:wrap">${(S('payment_methods') || []).map(p => html`<span class="chip">${p}</span>`)}</div><p class="small muted" style="margin-top:14px">${S('appointment_policy')}</p><a class="btn gold" href="#/book">Book an Appointment</a></div></div></div></section>`);
   $$('[data-lb]').forEach(el => el.onclick = () => lightbox(S('gallery'), +el.dataset.lb));
+  bindWorkSlider($('[data-gal]'), gal.slice(0, 8));
 });
 function hoursOneLine() { const h = S('hours') || []; return h.length === 7 && h.every(x => !x.closed && x.open === h[0].open && x.close === h[0].close) ? `Open daily ${t12(h[0].open)} – ${t12(h[0].close)}` : 'See opening hours'; }
 const promoCard = p => html`<div class="card"><div class="cover" style="aspect-ratio:16/9">${pic(p.image, p.title, 1)}<span class="tag">${p.discount_type === 'percent' ? p.discount_value + '% off' : 'AED ' + p.discount_value + ' off'}</span></div><div class="body"><h3>${p.title}</h3><p class="muted small">${p.description}</p>
@@ -63,7 +95,7 @@ route('/about', async () => {
   put(view(), wrap(html`<div class="grid two" style="align-items:center;gap:40px"><div><h1 style="font-size:3rem">About ${S('business_name')}</h1><p class="lead" style="font-size:1.1rem">${S('description')}</p>
     <p>We focus on <b>beauty, hair, nail, lash, brow, skin and body-care</b> services in a comfortable and welcoming environment, exclusively for women, in ${S('area')}.</p>
     <div class="card pad" style="display:flex;gap:16px;align-items:center"><div class="arch" style="width:84px;flex:none;aspect-ratio:3/4">${pic(S('owner_image'), S('owner_name'), 2)}</div><div><b>${S('owner_name')}</b><div class="muted small">${S('owner_title')}</div>${S('owner_bio') ? html`<p class="small" style="margin:6px 0 0">${S('owner_bio')}</p>` : ''}</div></div>
-    <p style="margin-top:22px"><a class="btn gold" href="#/book">Book an Appointment</a> <a class="btn ghost" href="#/staff">Meet the team</a></p></div>
+    <p style="margin-top:22px"><a class="btn gold" href="#/book">Book an Appointment</a> <a class="btn ghost" href="#/gallery">See our work</a></p></div>
     <div>${S('hero_image') ? html`<div class="arch"><img src="${img(S('hero_image'))}" alt="Inside the salon"></div>` : html`<div class="crest" aria-hidden="true"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="mono">BM</div></div>`}</div></div>
     <h2 style="margin-top:56px">Amenities</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">${(S('amenities') || []).map(a => html`<div class="iconcard">${icon(amenityIcon(a))}<b>${a}</b></div>`)}</div>`));
 });
@@ -90,12 +122,21 @@ route('/services/:id', async ({ id }) => {
     ${s.related.length ? html`<h2 style="margin-top:50px">Related services</h2><div class="grid">${s.related.map(r => html`<a class="card" href="#/services/${r.id}"><div class="body"><h3>${r.name}</h3><span class="price">${money(r.price)}</span> <span class="muted small">· ${r.duration_min} min</span></div></a>`)}</div>` : ''}`));
 });
 
-/* ---------- team ---------- */
-route('/staff', async () => {
-  const list = await api('/api/staff');
-  put(view(), wrap(html`<h1 style="font-size:2.8rem">Our team</h1><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">${list.map((s, i) => html`<div class="card staffcard"><div class="arch">${pic(s.image, s.name, i)}</div><h3>${s.name}</h3><p class="muted" style="margin-bottom:6px">${s.specialty}</p>${s.rating ? html`<div>${stars(s.rating)} <span class="small muted">${s.rating.toFixed(1)} (${s.review_count})</span></div>` : ''}${s.bio ? html`<p class="small">${s.bio}</p>` : ''}
-    <div class="chips" style="flex-wrap:wrap;justify-content:center;margin:10px 0">${s.services.slice(0, 5).map(x => html`<a class="chip" style="min-height:30px;font-size:.8rem" href="#/services/${x.id}">${x.name}</a>`)}</div><a class="btn sm" href="#/book?staff=${s.id}">Book with ${s.name}</a></div>`)}</div>`));
+/* ---------- our work ---------- */
+route('/gallery', async (_, q) => {
+  const items = App.gallery || [];
+  const f = { cat: q.category || '' };
+  put(view(), wrap(html`<h1 style="font-size:2.8rem">Our work</h1><p class="muted" style="max-width:52em">A look at the hairstyles, colour, treatments and finished results created at ${S('business_name')}. Tap any photo to see it larger.</p><div class="chips" id="gcats"></div><div id="gwrap" style="margin-top:14px"></div>`));
+  const draw = () => {
+    const list = f.cat ? items.filter(x => x.category === f.cat) : items;
+    put($('#gcats'), html`<button class="chip ${f.cat ? '' : 'on'}" data-g="">All</button>${GAL_CATS.filter(c => items.some(x => x.category === c)).map(c => html`<button class="chip ${f.cat === c ? 'on' : ''}" data-g="${c}">${c}</button>`)}`);
+    put($('#gwrap'), list.length ? workSlider(list) : emptyBox('No photos here yet', f.cat ? 'Try another category, or come back soon — new work is added regularly.' : 'Our stylists are adding photos of their work soon. Please check back.'));
+    bindWorkSlider($('[data-gal]'), list);
+  };
+  $('#gcats').onclick = e => { const b = e.target.closest('[data-g]'); if (b) { f.cat = b.dataset.g; draw(); } };
+  draw();
 });
+route('/staff', () => { location.hash = '#/gallery'; });
 
 /* ---------- products ---------- */
 route('/products', async (_, q, t) => {

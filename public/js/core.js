@@ -50,7 +50,7 @@ const initials = n => String(n || '?').split(/[\s/&]+/).filter(Boolean).slice(0,
 const pic = (file, name, i = 0, alt) => file ? html`<img src="${img(file)}" alt="${alt || name}" loading="lazy" decoding="async">` : html`<div class="ph ph${i % 4}" aria-hidden="true"><span>${initials(name)}</span></div>`;
 
 /* ---------- app state ---------- */
-const App = { settings: {}, cats: [], rating: { average: 0, total: 0 }, staff: [], promos: [], testimonials: [], user: null, unread: 0, chatUnread: 0, timers: [], mode: null, smsReady: false };
+const App = { settings: {}, cats: [], rating: { average: 0, total: 0 }, staff: [], gallery: [], promos: [], testimonials: [], user: null, unread: 0, chatUnread: 0, timers: [], mode: null, smsReady: false };
 const isStaffUser = () => App.user && (App.user.role === 'admin' || App.user.role === 'staff');
 
 async function api(path, { method = 'GET', body, form } = {}) {
@@ -180,7 +180,7 @@ async function pollNotifications(first) {
 }
 async function loadBoot() {
   const [pub, me] = await Promise.all([api('/api/public'), api('/api/auth/me')]);
-  Object.assign(App, { settings: pub.settings, cats: pub.categories, rating: pub.rating, staff: pub.staff, promos: pub.promotions, testimonials: pub.testimonials, smsReady: pub.sms_enabled, user: me.user });
+  Object.assign(App, { settings: pub.settings, cats: pub.categories, rating: pub.rating, staff: pub.staff, gallery: pub.gallery || [], promos: pub.promotions, testimonials: pub.testimonials, smsReady: pub.sms_enabled, user: me.user });
 }
 const S = k => App.settings[k];
 const telHref = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');

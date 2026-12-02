@@ -48,6 +48,7 @@ def bootstrap(req):
     return {"settings": db.settings(), "categories": cats, "rating": rating_summary(),
             "testimonials": review_rows("visible=1 AND featured=1", (), 12), "promotions": promos,
             "staff": db.all("SELECT * FROM staff WHERE active=1 ORDER BY sort,id"),
+            "gallery": gallery_public_rows(),
             "sms_enabled": notify.sms_ready()}
 
 
@@ -74,6 +75,22 @@ def service_detail(req):
     s = with_staff([s])[0]
     s["related"] = with_staff(db.all("SELECT s.*, c.name AS category_name FROM services s JOIN categories c ON c.id=s.category_id WHERE s.category_id=? AND s.id!=? AND s.active=1 ORDER BY s.sort LIMIT 6", (s["category_id"], s["id"])))
     return s
+
+
+GALLERY_CATS = ["Hair Styling", "Hair Color", "Hair Treatment", "Other Salon Works"]
+
+
+def gallery_public_rows(category=None):
+    q = "SELECT id,filename,title,caption,category,sort FROM gallery WHERE visible=1"
+    a = []
+    if category:
+        q += " AND category=?"; a.append(category)
+    return db.all(q + " ORDER BY sort,id", a)
+
+
+@route("GET", "/api/gallery")
+def gallery_list(req):
+    return gallery_public_rows(req.query.get("category"))
 
 
 @route("GET", "/api/staff")

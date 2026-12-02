@@ -108,6 +108,9 @@ CREATE INDEX IF NOT EXISTS ix_notif_user ON notifications(user_id,is_read);
 CREATE TABLE IF NOT EXISTS sms_log(id INTEGER PRIMARY KEY, to_number TEXT, body TEXT, status TEXT, detail TEXT, created TEXT);
 CREATE TABLE IF NOT EXISTS password_resets(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  token_hash TEXT NOT NULL, expires TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS gallery(id INTEGER PRIMARY KEY, filename TEXT NOT NULL, title TEXT DEFAULT '', caption TEXT DEFAULT '',
+ category TEXT DEFAULT '', sort INTEGER DEFAULT 0, visible INTEGER NOT NULL DEFAULT 1, created TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_gallery_sort ON gallery(sort,id);
 CREATE INDEX IF NOT EXISTS ix_reset_token ON password_resets(token_hash);
 CREATE INDEX IF NOT EXISTS ix_reset_user ON password_resets(user_id);
 """

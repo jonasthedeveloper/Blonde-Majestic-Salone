@@ -3,7 +3,7 @@
 function buildAdminShell() {
   if (!isStaffUser()) { put($('#app'), html`<div class="container" style="max-width:460px;padding:60px 0"><div id="aview"></div></div>`); return; }
   const adm = App.user.role === 'admin';
-  const L = adm ? [['/admin', 'Dashboard', 'grid'], ['/admin/appointments', 'Appointments', 'calendar'], ['/admin/customers', 'Customers', 'users'], ['-', 'Catalogue'], ['/admin/services', 'Services', 'scissors'], ['/admin/staff', 'Staff', 'user'], ['/admin/products', 'Products', 'package'], ['/admin/promotions', 'Promotions', 'tag'],
+  const L = adm ? [['/admin', 'Dashboard', 'grid'], ['/admin/appointments', 'Appointments', 'calendar'], ['/admin/customers', 'Customers', 'users'], ['-', 'Catalogue'], ['/admin/services', 'Services', 'scissors'], ['/admin/staff', 'Staff', 'user'], ['/admin/products', 'Products', 'package'], ['/admin/gallery', 'Work gallery', 'sparkle'], ['/admin/promotions', 'Promotions', 'tag'],
   ['-', 'Community'], ['/admin/reviews', 'Reviews', 'star'], ['/admin/testimonials', 'Testimonials', 'sparkle'], ['/admin/messages', 'Messages', 'inbox'], ['/admin/notifications', 'Notifications', 'bell'], ['-', 'Business'], ['/admin/revenue', 'Revenue', 'dollar'], ['/admin/analytics', 'Analytics', 'chart'], ['/admin/settings', 'Settings', 'sliders']]
     : [['/admin/appointments', 'My appointments', 'calendar'], ...(App.user.can_chat ? [['/admin/messages', 'Messages', 'inbox']] : []), ['/admin/notifications', 'Notifications', 'bell']];
   put($('#app'), html`<div class="adm"><aside class="side" id="side"><a class="brand" href="#/admin"><b>Blonde Majestic</b><span>${adm ? 'Owner console' : 'Staff'}</span></a><nav aria-label="Admin">${L.map(([h, l, i]) => h === '-' ? html`<div class="grp">${l}</div>` : html`<a href="#${h}">${icon(i)}${l}${h.endsWith('notifications') ? raw('<span class="dot hidden" data-badge="notif" style="margin-left:auto">0</span>') : h.endsWith('messages') ? raw('<span class="dot hidden" data-badge="adminchat" style="margin-left:auto">0</span>') : ''}</a>`)}</nav></aside>
@@ -89,6 +89,21 @@ async function crudPage(cfg) {
 }
 const yn = v => v ? pill('paid', 'Yes') : pill('cancelled', 'No');
 const catOpts = async () => (await A('categories')).map(c => [c.id, c.name]);
+const GCATS = ['Hair Styling', 'Hair Color', 'Hair Treatment', 'Other Salon Works'];
+
+/* ---------- work gallery ---------- */
+route('/admin/gallery', () => crudPage({ title: 'Work gallery', singular: 'photo', addLabel: 'Add photo', api: 'gallery', wide: true,
+  intro: 'Photos in the public “Our work” slider and gallery page. Choose a photo, add a title and caption, then set its order and visibility.',
+  cols: [{ label: 'Photo', get: r => img(r.filename) ? html`<img src="${img(r.filename)}" alt="" style="width:60px;height:75px;object-fit:cover;border-radius:10px;display:block">` : html`<span class="muted">None</span>` },
+    { label: 'Title', get: r => html`<b>${r.title || html`<span class="muted">Untitled</span>`}</b>${r.caption ? html`<div class="small muted">${r.caption}</div>` : ''}` },
+    { label: 'Category', get: r => r.category }, { label: 'Order', get: r => r.sort, num: 1 }, { label: 'Visible', get: r => yn(r.visible) }],
+  fields: [{ k: 'filename', label: 'Photo', type: 'image', help: 'JPG, PNG, WEBP or GIF. The preview appears before you save.' },
+    { k: 'title', label: 'Title', max: 120, help: 'e.g. Soft blonde balayage' },
+    { k: 'caption', label: 'Caption', type: 'textarea', max: 300, help: 'Optional short description' },
+    { k: 'category', label: 'Category', type: 'select', opts: () => GCATS.map(c => [c, c]) },
+    { k: 'sort', label: 'Display order', type: 'number', min: 0, help: 'Lower numbers appear first.' },
+    { k: 'visible', label: 'Show on the website', type: 'check' }],
+  defaults: { category: 'Hair Styling', visible: true, sort: 0 } }), { admin: true, adminOnly: true });
 
 /* ---------- services & categories ---------- */
 const SV_TABS = [['/admin/services', 'Services'], ['/admin/service-categories', 'Categories']];
