@@ -382,6 +382,18 @@ jobs:
             echo "web app present for ${PA_DOMAIN}"
           fi
 
+          # 4c. Free PythonAnywhere web apps stop after a month of inactivity and the domain then
+          #     shows the "Coming Soon" placeholder while the API still reports the web app.
+          #     Re-enable it so the reload below actually serves this code.
+          wa_status=$(python3 -c "import json;print(json.load(open('/tmp/wa.json')).get('status') or '')" 2>/dev/null || true)
+          echo "web app status: ${wa_status:-unknown}"
+          if [ "${wa}" = "200" ] && [ "${wa_status}" != "running" ]; then
+            en=$(curl -sS -o /tmp/enable.json -w '%{http_code}' "${AUTH[@]}" -X POST "${BASE}/webapps/${PA_DOMAIN}/enable/" || true)
+            echo "enable ${PA_DOMAIN} -> HTTP ${en} $(head -c 200 /tmp/enable.json)"
+            echo "::notice title=Web app re-enabled::${PA_DOMAIN} was '${wa_status:-unknown}' (free web apps stop when unused) - enable returned HTTP ${en}"
+            sleep 3
+          fi
+
           reload=$(curl -sS -o /dev/null -w '%{http_code}' "${AUTH[@]}" -X POST "${BASE}/webapps/${PA_DOMAIN}/reload/" || true)
           echo "reload ${PA_DOMAIN} -> HTTP ${reload}"
           echo "reload requested, waiting for the site..."
